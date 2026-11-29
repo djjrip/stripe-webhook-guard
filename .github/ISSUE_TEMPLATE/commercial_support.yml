@@ -1,5 +1,5 @@
 name: "💼 Commercial Support & Fast-Fix Payment Sprint"
-description: "Request a 48-hour turnkey Stripe webhook audit or custom backend implementation ($250–$500)."
+description: "Request a 48-hour turnkey Stripe webhook audit or custom backend implementation ($499–$1,750)."
 title: "[Sprint Request]: "
 labels: ["commercial-support", "priority"]
 body:
@@ -7,7 +7,8 @@ body:
     attributes:
       value: |
         ### Need urgent help with Stripe webhooks or payment infrastructure?
-        The **GG Loop Engineering Team** provides 24–48 hour fixed-price production implementation sprints.
+        **GG Loop LLC** provides 24–48 hour fixed-price production implementation sprints and reliability reviews.
+        Direct instant booking available via [Stripe Checkout](https://buy.stripe.com/dRmdRb1NiaYpeDh6h20Fi04).
   - type: input
     id: contact_email
     attributes:
@@ -22,9 +23,9 @@ body:
       label: Sprint Package
       description: Select your desired engagement tier
       options:
-        - "$250 Fast-Fix: 3-Hour Stripe Webhook Diagnostic & Live Repair"
-        - "$500 Full Implementation: PostgreSQL Idempotency & Queue Setup"
-        - "$1,000+ Custom Sprint: Multi-Tenant Stripe Connect & Architecture Audit"
+        - "$499 Stripe Webhook Reliability Review: Diagnostic, raw-body/idempotency remediation PR & test suite"
+        - "$1,750 Two-Week Systems Security Sprint: Turnkey telemetry, raw-body verification & billing hardening"
+        - "$3,500+ Custom Enterprise Architecture Sprint: Multi-tenant Stripe Connect, custom billing reconciliation & audit defense"
     validations:
       required: true
   - type: textarea
