@@ -72,7 +72,30 @@ async function runTests() {
   assert.strictEqual(nextRemediatedReport.overallScore, 100, 'Expected remediated Next.js fixture to score 100/100');
   console.log('✅ Test 5 Passed: WebhookAuditor AST scanner validates Next.js App Router webhook handlers.');
 
-  console.log('🎉 ALL TESTS PASSED SUCCESSFULLY (5/5)!');
+  // Test 6: Failed event releases lock so Stripe retries can succeed
+  let retryAttempts = 0;
+  guard.on('invoice.payment_failed', async () => {
+    retryAttempts++;
+    if (retryAttempts === 1) {
+      throw new Error('Transient downstream error');
+    }
+  });
+  const retryPayload = JSON.stringify({
+    id: 'evt_retry_after_failure_1',
+    type: 'invoice.payment_failed',
+    created: timestamp,
+    data: { object: { id: 'in_test_1' } }
+  });
+  const retrySig = crypto.createHmac('sha256', secret).update(`${timestamp}.${retryPayload}`, 'utf8').digest('hex');
+  const retryHeader = `t=${timestamp},v1=${retrySig}`;
+  const failRes = await guard.processEvent(retryPayload, retryHeader);
+  assert.strictEqual(failRes.status, 'HANDLER_ERROR', 'Expected first attempt to return HANDLER_ERROR');
+  const retryRes = await guard.processEvent(retryPayload, retryHeader);
+  assert.strictEqual(retryRes.status, 'PROCESSED', 'Expected retry after FAILED to succeed immediately');
+  assert.strictEqual(retryAttempts, 2, 'Expected handler to run twice across failure and retry');
+  console.log('✅ Test 6 Passed: Failed event releases idempotency lock for immediate retry.');
+
+  console.log('🎉 ALL TESTS PASSED SUCCESSFULLY (6/6)!');
 }
 
 runTests().catch(err => {

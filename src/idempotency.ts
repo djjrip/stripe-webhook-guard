@@ -34,8 +34,8 @@ export class MemoryIdempotencyStore implements IdempotencyStore {
     const now = Date.now();
     const existing = this.records.get(eventId);
 
-    if (existing && existing.expiresAt > now) {
-      // Event already recorded and unexpired
+    if (existing && existing.expiresAt > now && existing.status !== 'FAILED') {
+      // Event already pending or completed and unexpired
       return false;
     }
 
