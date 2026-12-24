@@ -2,7 +2,7 @@
   "name": "stripe-webhook-guard",
   "version": "1.1.0",
   "type": "module",
-  "description": "Production-grade, zero-leak Stripe webhook idempotency and retry resilience toolkit for Node.js & TypeScript.",
+  "description": "Node.js and TypeScript reference toolkit for Stripe webhook signature verification, event deduplication, and retry handling.",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "bin": {
