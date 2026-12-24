@@ -40,8 +40,8 @@ export interface WebhookProcessingResult {
 }
 
 /**
- * Enterprise Stripe Webhook Guard: Handles cryptographic validation, strict database idempotency,
- * duplicate suppression, and safe error propagation for Node.js / TypeScript backends.
+ * Stripe Webhook Guard: Provides webhook signature validation and idempotency-store integration,
+ * duplicate suppression, and error results for Node.js / TypeScript backends.
  */
 export class StripeWebhookGuard {
   private webhookSecret?: string;
@@ -106,13 +106,20 @@ export class StripeWebhookGuard {
       }
 
       // Compute expected HMAC SHA256 signature
-      const payload = `${timestamp}.${typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8')}`;
+      // Preserve the exact request bytes used by Stripe when verifying the signature.
+      const bodyBytes = typeof rawBody === 'string' ? Buffer.from(rawBody, 'utf8') : rawBody;
+      const signedPayload = Buffer.concat([Buffer.from(`${timestamp}.`, 'utf8'), bodyBytes]);
       const expectedSignature = crypto
         .createHmac('sha256', signingSecret)
-        .update(payload, 'utf8')
+        .update(signedPayload)
         .digest('hex');
 
-      return signatures.some(sig => crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expectedSignature, 'hex')));
+      const expectedBytes = Buffer.from(expectedSignature, 'hex');
+      return signatures.some((sig) => {
+        const receivedBytes = Buffer.from(sig, 'hex');
+        return receivedBytes.length === expectedBytes.length
+          && crypto.timingSafeEqual(receivedBytes, expectedBytes);
+      });
     } catch {
       return false;
     }
@@ -126,13 +133,16 @@ export class StripeWebhookGuard {
     signatureHeader?: string
   ): Promise<WebhookProcessingResult> {
     // 1. Verify Signature
-    if (this.webhookSecret && signatureHeader) {
-      const isValid = this.verifySignature(rawBody, signatureHeader);
-      if (!isValid) {
+    if (this.webhookSecret) {
+      // A configured signing secret makes the signature header mandatory.
+      // Never accept an unsigned request merely because the header is absent.
+      if (!signatureHeader || !this.verifySignature(rawBody, signatureHeader)) {
         return {
           success: false,
           status: 'SIGNATURE_FAILED',
-          message: 'Invalid Stripe signature or timestamp drift exceeded.'
+          message: signatureHeader
+            ? 'Invalid Stripe signature or timestamp drift exceeded.'
+            : 'Missing Stripe signature header.'
         };
       }
     }

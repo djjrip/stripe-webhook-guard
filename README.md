@@ -1,120 +1,85 @@
-# 🛡️ Stripe Webhook Guard
+# Stripe Webhook Guard
 
-> **Production-grade, zero-loss Stripe webhook idempotency, cryptographic verification, and duplicate-suppression toolkit for Node.js & TypeScript.**
+> Early-stage Node.js/TypeScript reference implementation for Stripe webhook signature checks, event deduplication, and handler-failure reporting.
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.3%2B-blue)](https://www.typescriptlang.org/)
-[![Tested](https://img.shields.io/badge/Tests-Passing-brightgreen)]()
 
----
+## What this repository contains
 
-## 💥 The Problem
-Stripe webhook delivery guarantees are **"at-least-once."** During network timeouts, deploy spikes, or serverless cold starts:
-1. Stripe automatically retries failed/delayed webhooks.
-2. Concurrent retries cause **race conditions** and duplicate order fulfillment / double-charging.
-3. Serverless edge functions timing out after 10s cause Stripe to mark endpoints as broken.
+- HMAC-SHA256 signature verification with timestamp-tolerance checking.
+- Fail-closed behavior when a webhook secret is configured: missing or invalid signature headers are rejected.
+- An idempotency-store interface and an in-memory implementation for local testing.
+- Event-handler routing and explicit processing results.
+- An AST-based audit helper for selected webhook-handler anti-patterns.
 
-**Stripe Webhook Guard** solves this with strict database-level idempotency locking, cryptographic HMAC SHA256 verification, and sub-50ms acknowledgment patterns.
+## Important production limitations
 
----
+This repository is **not a turnkey production payment platform** and does not guarantee exactly-once business effects or zero payment loss.
 
-## 🏗️ Architecture
+The included `MemoryIdempotencyStore` is process-local and volatile. It loses state on restart and does not coordinate concurrent deliveries across multiple application instances. No durable PostgreSQL/Redis adapter is included in this repository.
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant Stripe as Stripe API
-    participant Guard as StripeWebhookGuard
-    participant DB as Idempotency Store (Postgres / Memory)
-    participant Handler as Business Logic Handler
+Before production use, implement and independently test an `IdempotencyStore` backed by a shared durable database with atomic unique event acquisition. Keep business side effects idempotent and consider a transactional outbox where appropriate. Review the complete payment lifecycle, operational monitoring, retention, and recovery behavior for your own system.
 
-    Stripe->>Guard: POST /webhooks/stripe (Raw Body + Signature)
-    Guard->>Guard: Verify HMAC SHA256 & Timestamp Freshness
-    alt Invalid Signature
-        Guard-->>Stripe: 400 Bad Request (Signature Failed)
-    end
-    Guard->>DB: acquireLock(eventId, ttl=600s)
-    alt Lock Already Held (Duplicate Event)
-        DB-->>Guard: false (Lock Exists)
-        Guard-->>Stripe: 200 OK (DUPLICATE_IGNORED)
-    else Lock Acquired
-        DB-->>Guard: true (New Event)
-        Guard->>Handler: execute(event)
-        Handler-->>Guard: void / result
-        Guard->>DB: markCompleted(eventId)
-        Guard-->>Stripe: 200 OK (PROCESSED)
-    end
-```
+If no `webhookSecret` is configured, signature verification is disabled. Configure a secret in any environment that receives real webhook traffic.
 
----
+## Local setup
 
-## 🚀 60-Second Quickstart
+This repository is available as source code. Clone it and run its test/build scripts:
 
-### 1. Installation
 ```bash
-npm install stripe-webhook-guard
+git clone https://github.com/djjrip/stripe-webhook-guard.git
+cd stripe-webhook-guard
+npm install
+npm test
+npm run build
 ```
 
-### 2. Express Integration
+## Express example
+
+Pass the original raw request body to the guard. Do not JSON-parse and re-serialize the body before signature verification.
+
 ```typescript
 import express from 'express';
-import { StripeWebhookGuard } from 'stripe-webhook-guard';
+import { StripeWebhookGuard } from './dist/index.js';
 
 const app = express();
-const guard = new StripeWebhookGuard({
-  webhookSecret: process.env.STRIPE_WEBHOOK_SECRET
-});
+const secret = process.env.STRIPE_WEBHOOK_SECRET;
+if (!secret) throw new Error('STRIPE_WEBHOOK_SECRET is required');
 
-// Register handler for checkout sessions
+const guard = new StripeWebhookGuard({ webhookSecret: secret });
+
 guard.on('checkout.session.completed', async (event) => {
-  const session = event.data.object;
-  console.log(`💰 Paid: ${session.id} for $${session.amount_total / 100}`);
-  // Safe database provisioning here (zero duplicate risk!)
+  // Make the downstream business operation idempotent as well.
+  console.log('Received checkout event:', event.id);
 });
 
-// Express webhook endpoint (must use raw body)
-app.post(
-  '/api/webhooks/stripe',
-  express.raw({ type: 'application/json' }),
-  async (req, res) => {
-    const result = await guard.processEvent(
-      req.body,
-      req.headers['stripe-signature'] as string
-    );
+app.post('/api/webhooks/stripe', express.raw({ type: 'application/json' }), async (req, res) => {
+  const signature = req.header('stripe-signature');
+  const result = await guard.processEvent(req.body, signature);
 
-    if (!result.success && result.status === 'SIGNATURE_FAILED') {
-      return res.status(400).send(result.message);
-    }
-
-    return res.status(200).json(result);
+  if (result.status === 'SIGNATURE_FAILED') {
+    return res.status(400).json({ error: result.message });
   }
-);
+  if (result.status === 'HANDLER_ERROR') {
+    return res.status(500).json({ error: 'Webhook handler failed' });
+  }
+  return res.status(200).json({ received: true, status: result.status });
+});
 
-app.listen(3000, () => console.log('Webhook server running on :3000'));
+app.listen(3000);
 ```
 
----
+## Commercial payment-operations services
 
-## 🧪 Running Tests
+GG LOOP LLC separately offers fixed-scope review services. These are human-delivered assessments, not a claim that this repository is production-ready.
 
-```bash
-npm test
-```
+- **$150 reconciliation trial:** [Start via Stripe Checkout](https://buy.stripe.com/9B628t3Vq7Md2Uz9te0Fi0p)
+- **$499 webhook and settlement audit:** [Start via Stripe Checkout](https://buy.stripe.com/dRmdRb1NiaYpeDh6h20Fi04)
+- **Technical source and issue history:** [GitHub profile](https://github.com/djjrip)
 
-*(Compiles ESM TypeScript test suite and executes all 5 cryptographic, replay-suppression, and AST scanner tests.)*
+Customer engagements use sanitized exports and code excerpts only. Do not send API keys, passwords, payment-card data, or unredacted customer information through public channels. GG LOOP LLC is not a CPA firm and does not provide tax advice or accounting sign-off.
 
----
+## License
 
-## 💼 Enterprise Support & Scoped Reliability Sprints
-
-Need custom payment architecture, webhook idempotency hardening, or zero-downtime billing reconciliation?
-
-* **Free Interactive HMAC Auditor:** [`djjrip.github.io/audit.html`](https://djjrip.github.io/audit.html)
-* **$499 Stripe Webhook Reliability Review:** Diagnostic, raw-body/idempotency remediation PR, and test suite — **[Direct Stripe Checkout](https://buy.stripe.com/dRmdRb1NiaYpeDh6h20Fi04)**
-* **$1,750 Two-Week Systems Security Sprint:** Turnkey Express/Next.js/Rust telemetry & billing hardening — **[See Scoped Sprints](https://djjrip.github.io/hire-now.html)**
-* **Inquiries:** Jayson Quindao (Founder, GG Loop LLC) — **[jquindao1@icloud.com](mailto:jquindao1@icloud.com?subject=Stripe%20Webhook%20Reliability%20Sprint)** | **[GitHub](https://github.com/djjrip)**
-
----
-
-## 📄 License
-MIT License. Built by **[GG Loop LLC](https://djjrip.github.io/hire-now.html)**.
+MIT License.
