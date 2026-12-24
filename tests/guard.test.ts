@@ -51,6 +51,12 @@ async function runTests() {
   assert.strictEqual(res3.status, 'SIGNATURE_FAILED', 'Expected invalid signature to fail');
   console.log('✅ Test 3 Passed: Tampered/invalid HMAC signature rejected.');
 
+  // Test 3b: Missing signature header must be rejected when a secret is configured
+  const missingHeaderRes = await guard.processEvent(payload);
+  assert.strictEqual(missingHeaderRes.status, 'SIGNATURE_FAILED', 'Expected missing signature header to fail closed');
+  assert.strictEqual(processedCount, 1, 'Unsigned request MUST NOT execute the handler');
+  console.log('✅ Test 3b Passed: Missing Stripe signature header rejected.');
+
   // Test 4: WebhookAuditor AST scanner on vulnerable vs remediated fixtures
   const auditor = new (await import('../src/auditor.js')).WebhookAuditor();
   const vulnReport = auditor.auditPath('tests/fixtures/vulnerable-webhook.ts');
@@ -95,7 +101,7 @@ async function runTests() {
   assert.strictEqual(retryAttempts, 2, 'Expected handler to run twice across failure and retry');
   console.log('✅ Test 6 Passed: Failed event releases idempotency lock for immediate retry.');
 
-  console.log('🎉 ALL TESTS PASSED SUCCESSFULLY (6/6)!');
+  console.log('🎉 ALL TESTS PASSED SUCCESSFULLY (7 checks, including missing-header fail-closed).');
 }
 
 runTests().catch(err => {
