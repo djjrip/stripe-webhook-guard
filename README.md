@@ -154,7 +154,7 @@ npm test
 ```
 
 Runs the TypeScript test build and executes:
-- `tests/guard.test.ts` (6 checks: valid event, duplicate suppression, invalid signature, Express & Next.js `WebhookAuditor` fixtures, and retry after `FAILED`)
+- `tests/guard.test.ts` (7 checks: valid event, duplicate suppression, invalid signature, Express & Next.js `WebhookAuditor` fixtures, retry after `FAILED`, and fail-closed missing/blank signature header)
 - `tests/postgres-store.test.ts` (10 checks: schema DDL, table validation, parameterized lock acquisition, duplicate suppression, completion, expired lock takeover, failure retry, `releaseLock`, invalid TTL / `rowCount` fallback, and end-to-end `StripeWebhookGuard` integration)
 
 ---

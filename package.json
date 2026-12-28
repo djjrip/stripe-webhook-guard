@@ -8,6 +8,13 @@
   "bin": {
     "stripe-webhook-guard": "./bin/cli.js"
   },
+  "files": [
+    "dist/*.js",
+    "dist/*.d.ts",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "build": "node ./node_modules/typescript/bin/tsc",
     "test": "node ./node_modules/typescript/bin/tsc -p tsconfig.test.json && node dist/tests/guard.test.js && node dist/tests/postgres-store.test.js",
