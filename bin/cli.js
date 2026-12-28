@@ -11,6 +11,7 @@ function printBanner() {
   console.log('================================================================');
   console.log('🛡️  Stripe Webhook Guard — Diagnostic & Reliability Toolkit');
   console.log('    Built by GG Loop LLC Engineering (https://djjrip.github.io)');
+  console.log('    Payment Ops & Audits: https://djjrip.github.io/payment-ops.html');
   console.log('================================================================\n');
 }
 

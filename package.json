@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "node ./node_modules/typescript/bin/tsc",
-    "test": "node ./node_modules/typescript/bin/tsc -p tsconfig.test.json && node dist/tests/guard.test.js",
+    "test": "node ./node_modules/typescript/bin/tsc -p tsconfig.test.json && node dist/tests/guard.test.js && node dist/tests/postgres-store.test.js",
     "start": "node bin/cli.js"
   },
   "keywords": [
@@ -24,7 +24,15 @@
     "typescript",
     "cli"
   ],
-  "author": "Jayson Quindao <jquindao1@icloud.com> (https://djjrip.github.io/gaming-for-groceries/)",
+  "author": "Jayson Quindao <jquindao1@icloud.com> (https://djjrip.github.io/payment-ops.html)",
+  "homepage": "https://djjrip.github.io/payment-ops.html",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/djjrip/stripe-webhook-guard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/djjrip/stripe-webhook-guard/issues"
+  },
   "license": "MIT",
   "devDependencies": {
     "@types/node": "^20.11.24",
