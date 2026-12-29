@@ -65,12 +65,13 @@ sequenceDiagram
 ## The Open-Source Solution: `stripe-webhook-guard`
 We open-sourced [`stripe-webhook-guard`](https://github.com/djjrip/stripe-webhook-guard), a lightweight, zero-dependency TypeScript toolkit that provides:
 1. **Timing-safe HMAC SHA256 signature verification**.
-2. **Pluggable database idempotency locking** (PostgreSQL / Redis / Memory).
+2. **Pluggable idempotency locking** (`PostgresIdempotencyStore` for PostgreSQL or `MemoryIdempotencyStore` for local dev/tests; no Redis adapter bundled).
 3. **Automatic duplicate replay suppression** returning immediate `200 OK (DUPLICATE_IGNORED)`.
 
 ### Quick Installation:
+*(Not yet published to npm — install directly from GitHub until the first npm release.)*
 ```bash
-npm install stripe-webhook-guard
+npm install github:djjrip/stripe-webhook-guard
 ```
 
 ```typescript
@@ -88,6 +89,6 @@ guard.on('checkout.session.completed', async (event) => {
 ---
 
 ## 💼 Need Enterprise Payment Resilience?
-If you're building a high-volume fintech backend or experiencing payment webhook drop-offs, the **[GG Loop Engineering Team](https://djjrip.github.io/gaming-for-groceries/)** offers 48-hour payment pipeline hardening sprints.
+If you're building a high-volume fintech backend or experiencing payment webhook drop-offs, **[GG Loop LLC](https://djjrip.github.io/payment-ops.html)** offers fixed-scope payment pipeline reviews and hardening sprints.
 
 Contact: **[jquindao1@icloud.com](mailto:jquindao1@icloud.com?subject=Stripe%20Webhook%20Integration%20Sprint)**

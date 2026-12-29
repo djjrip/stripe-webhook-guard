@@ -2,6 +2,7 @@ import { IdempotencyStore, MemoryIdempotencyStore } from './idempotency.js';
 import * as crypto from 'crypto';
 
 export * from './idempotency.js';
+export * from './postgres-store.js';
 export * from './auditor.js';
 
 export interface WebhookEvent<T = unknown> {
@@ -125,8 +126,15 @@ export class StripeWebhookGuard {
     rawBody: string | Buffer,
     signatureHeader?: string
   ): Promise<WebhookProcessingResult> {
-    // 1. Verify Signature
-    if (this.webhookSecret && signatureHeader) {
+    // 1. Verify Signature (fail closed when webhookSecret is configured)
+    if (this.webhookSecret) {
+      if (!signatureHeader || !signatureHeader.trim()) {
+        return {
+          success: false,
+          status: 'SIGNATURE_FAILED',
+          message: 'Missing Stripe-Signature header; refusing to process event.'
+        };
+      }
       const isValid = this.verifySignature(rawBody, signatureHeader);
       if (!isValid) {
         return {

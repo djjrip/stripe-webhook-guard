@@ -1,0 +1,56 @@
+name: Release to npm
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Run npm publish with --dry-run (set false to publish live)'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Use Node.js 20.x
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20.x'
+          registry-url: 'https://registry.npmjs.org'
+
+      - run: npm ci
+      - run: npm run build
+      - run: npm test
+
+      - name: Publish package (defaults to --dry-run)
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          if [ "$EVENT_NAME" = "push" ] && [ -n "$NODE_AUTH_TOKEN" ]; then
+            echo "Tag push detected with NPM_TOKEN configured — publishing to npm."
+            npm publish --access public
+          elif [ "$EVENT_NAME" = "workflow_dispatch" ] && [ "$INPUT_DRY_RUN" = "false" ]; then
+            if [ -z "$NODE_AUTH_TOKEN" ]; then
+              echo "::error::NPM_TOKEN secret is not configured. Configure NPM_TOKEN in repository secrets before publishing."
+              exit 1
+            fi
+            echo "Manual publish requested with dry_run=false — publishing to npm."
+            npm publish --access public
+          else
+            if [ "$EVENT_NAME" = "push" ] && [ -z "$NODE_AUTH_TOKEN" ]; then
+              echo "::warning::NPM_TOKEN secret is not configured — running npm publish --dry-run instead."
+            fi
+            echo "Running npm publish in dry-run mode (no package published)."
+            npm publish --access public --dry-run
+          fi

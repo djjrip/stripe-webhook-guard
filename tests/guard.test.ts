@@ -95,7 +95,22 @@ async function runTests() {
   assert.strictEqual(retryAttempts, 2, 'Expected handler to run twice across failure and retry');
   console.log('✅ Test 6 Passed: Failed event releases idempotency lock for immediate retry.');
 
-  console.log('🎉 ALL TESTS PASSED SUCCESSFULLY (6/6)!');
+  // Test 7: Missing or empty signature header fails closed when webhookSecret is configured
+  const missingSigPayload = JSON.stringify({
+    id: 'evt_missing_sig_1',
+    type: 'payment_intent.succeeded',
+    created: timestamp,
+    data: { object: { id: 'pi_missing_sig_1' } }
+  });
+  const countBeforeMissingSig = processedCount;
+  const missingRes = await guard.processEvent(missingSigPayload);
+  assert.strictEqual(missingRes.status, 'SIGNATURE_FAILED', 'Expected omitted signature header to fail closed');
+  const emptyRes = await guard.processEvent(missingSigPayload, '   ');
+  assert.strictEqual(emptyRes.status, 'SIGNATURE_FAILED', 'Expected blank signature header to fail closed');
+  assert.strictEqual(processedCount, countBeforeMissingSig, 'Handler MUST NOT run when signature header is missing or blank');
+  console.log('✅ Test 7 Passed: Missing or blank signature header fails closed.');
+
+  console.log('🎉 ALL TESTS PASSED SUCCESSFULLY (7/7)!');
 }
 
 runTests().catch(err => {

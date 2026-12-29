@@ -158,4 +158,4 @@ When a client purchases the **$99 Stripe Webhook Reliability Test Pack**, they r
 1. **Targeted Diagnostic Report**: Full JSON and Markdown report generated from their codebase with exact line-level findings.
 2. **Custom Remediation Patch**: A GitHub Pull Request or git diff containing the raw buffer preservation, signature verification, and deduplication logic.
 3. **Automated Regression Test Suite**: A standalone Node.js/TypeScript test script (`test-webhook-reliability.js`) verifying valid processing, replay suppression, and tampered signature rejection against their staging server.
-4. **Asynchronous Written Handoff**: Written explanations of all changes and migration advice for moving from memory-based idempotency to Redis or PostgreSQL in production.
+4. **Asynchronous Written Handoff**: Written explanations of all changes and migration advice for moving from in-memory idempotency (`MemoryIdempotencyStore`) to production PostgreSQL (`PostgresIdempotencyStore`) or your own external store.
