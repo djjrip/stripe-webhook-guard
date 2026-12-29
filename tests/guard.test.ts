@@ -110,7 +110,24 @@ async function runTests() {
   assert.strictEqual(processedCount, countBeforeMissingSig, 'Handler MUST NOT run when signature header is missing or blank');
   console.log('✅ Test 7 Passed: Missing or blank signature header fails closed.');
 
-  console.log('🎉 ALL TESTS PASSED SUCCESSFULLY (7/7)!');
+  // Test 8: Multi-v1 rotation resilience + duplicate timestamp + oversized header hardening
+  const rotPayload = JSON.stringify({
+    id: 'evt_rot_1',
+    type: 'checkout.session.completed',
+    created: timestamp,
+    data: { object: { id: 'cs_rot_1' } }
+  });
+  const rotValidSig = crypto.createHmac('sha256', secret).update(`${timestamp}.${rotPayload}`, 'utf8').digest('hex');
+  const rotHeader = `t=${timestamp},v1=not-valid-hex,v1=deadbeef,v1=${rotValidSig}`;
+  const rotRes = await guard.processEvent(rotPayload, rotHeader);
+  assert.strictEqual(rotRes.status, 'PROCESSED', 'Expected valid v1 tag to pass even when earlier rotated v1 tag is malformed');
+  const dupTimestampHeader = `t=${timestamp},t=${timestamp},v1=${rotValidSig}`;
+  assert.strictEqual(guard.verifySignature(rotPayload, dupTimestampHeader), false, 'Expected duplicate t= timestamps to be rejected');
+  const hugeHeader = `t=${timestamp},v1=${'a'.repeat(5000)}`;
+  assert.strictEqual(guard.verifySignature(rotPayload, hugeHeader), false, 'Expected oversized signature header to be rejected');
+  console.log('✅ Test 8 Passed: Multi-v1 rotation, duplicate timestamp, and header length hardening verified.');
+
+  console.log('🎉 ALL TESTS PASSED SUCCESSFULLY (8/8)!');
 }
 
 runTests().catch(err => {

@@ -86,14 +86,24 @@ export class StripeWebhookGuard {
     }
 
     try {
+      if (typeof signatureHeader !== 'string' || signatureHeader.length > 4096) {
+        return false;
+      }
       const parts = signatureHeader.split(',');
-      let timestamp = 0;
+      let timestamp: number | null = null;
       const signatures: string[] = [];
 
       for (const part of parts) {
-        const [k, v] = part.trim().split('=');
-        if (k === 't') timestamp = parseInt(v, 10);
-        if (k === 'v1') signatures.push(v);
+        const eqIdx = part.indexOf('=');
+        if (eqIdx === -1) continue;
+        const k = part.slice(0, eqIdx).trim();
+        const v = part.slice(eqIdx + 1).trim();
+        if (k === 't') {
+          if (timestamp !== null || !/^\d+$/.test(v)) return false;
+          timestamp = parseInt(v, 10);
+        } else if (k === 'v1' && /^[a-f0-9]{64}$/i.test(v)) {
+          signatures.push(v);
+        }
       }
 
       if (!timestamp || signatures.length === 0) {
@@ -108,12 +118,20 @@ export class StripeWebhookGuard {
 
       // Compute expected HMAC SHA256 signature
       const payload = `${timestamp}.${typeof rawBody === 'string' ? rawBody : rawBody.toString('utf8')}`;
-      const expectedSignature = crypto
-        .createHmac('sha256', signingSecret)
-        .update(payload, 'utf8')
-        .digest('hex');
+      const expectedBuf = Buffer.from(
+        crypto.createHmac('sha256', signingSecret).update(payload, 'utf8').digest('hex'),
+        'hex'
+      );
 
-      return signatures.some(sig => crypto.timingSafeEqual(Buffer.from(sig, 'hex'), Buffer.from(expectedSignature, 'hex')));
+      // Compare every valid candidate without short-circuiting early
+      let matched = false;
+      for (const sig of signatures) {
+        const sigBuf = Buffer.from(sig, 'hex');
+        if (sigBuf.length === expectedBuf.length && crypto.timingSafeEqual(sigBuf, expectedBuf)) {
+          matched = true;
+        }
+      }
+      return matched;
     } catch {
       return false;
     }
